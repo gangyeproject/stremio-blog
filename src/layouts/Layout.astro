@@ -4,6 +4,7 @@ export interface Props {
   description?: string;
   image?: string;
   adsEnabled?: boolean;
+  privacyMode?: boolean;
   article?: {
     title: string;
     summary?: string;
@@ -12,7 +13,7 @@ export interface Props {
   };
 }
 
-const { title, description = "Troubleshooting, tips, and guides for Stremio addons.", image, article, adsEnabled = true } = Astro.props;
+const { title, description = "Troubleshooting, tips, and guides for Stremio addons.", image, article, adsEnabled = true, privacyMode = false } = Astro.props;
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 const isArticlePage = !!article;
 
@@ -109,9 +110,9 @@ const breadcrumbJsonLd = {
 
   <link rel="canonical" href={canonicalURL}>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  {adsEnabled && <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3421131375387199" crossorigin="anonymous"></script>}
-  <script is:inline async src="https://fundingchoicesmessages.google.com/i/pub-3421131375387199?ers=1"></script>
-  <script is:inline>
+  {!privacyMode && adsEnabled && <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3421131375387199" crossorigin="anonymous"></script>}
+  {!privacyMode && <script is:inline async src="https://fundingchoicesmessages.google.com/i/pub-3421131375387199?ers=1"></script>}
+  {!privacyMode && <script is:inline>
     (function() {
       function signalGooglefcPresent() {
         if (!window.frames['googlefcPresent']) {
@@ -128,7 +129,7 @@ const breadcrumbJsonLd = {
       }
       signalGooglefcPresent();
     })();
-  </script>
+  </script>}
 
   <!-- JSON-LD Structured Data -->
   {!isArticlePage && (
@@ -149,6 +150,8 @@ const breadcrumbJsonLd = {
       <div class="navbar__links">
         <a href="https://stremioaddonmanager.org/" class="navbar__link">Home</a>
         <a href="https://stremioaddonmanager.org/blog/addons" class="navbar__link">Stremio Addons</a>
+        <a href="https://stremioaddonmanager.org/blog/config/share" class="navbar__link">Share Setup</a>
+        <a href="https://stremioaddonmanager.org/blog/config/import" class="navbar__link">Import Setup</a>
         <a href="https://stremioaddonmanager.org/blog" class="navbar__link navbar__link--active">Blog</a>
       </div>
       <button class="navbar__toggle" id="menuToggle" aria-label="Toggle menu">
@@ -160,6 +163,8 @@ const breadcrumbJsonLd = {
     <div class="navbar__mobile" id="mobileMenu">
       <a href="https://stremioaddonmanager.org/">Home</a>
       <a href="https://stremioaddonmanager.org/blog/addons">Stremio Addons</a>
+      <a href="https://stremioaddonmanager.org/blog/config/share">Share Setup</a>
+      <a href="https://stremioaddonmanager.org/blog/config/import">Import Setup</a>
       <a href="https://stremioaddonmanager.org/blog">Blog</a>
     </div>
   </nav>
@@ -344,7 +349,7 @@ const breadcrumbJsonLd = {
     margin: 0;
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 900px) {
     .navbar__links { display: none; }
     .navbar__toggle { display: flex; }
     .navbar__brand { font-size: 1rem; }

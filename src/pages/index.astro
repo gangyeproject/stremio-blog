@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import AdSlot from '../components/AdSlot.astro';
+import ConfigTools from '../components/ConfigTools.astro';
 import { getArticles, getCoverUrl, formatDate } from '../lib/strapi.js';
 
 const ARTICLES_PER_PAGE = 6;
@@ -17,6 +18,7 @@ const currentPage = 1;
       <p>Troubleshooting, tips, and guides for Stremio addons</p>
     </div>
 
+    <ConfigTools />
 
     {articles.length === 0 ? (
       <div class="blog-empty">No articles yet. Check back soon!</div>

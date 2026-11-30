@@ -1,0 +1,65 @@
+<nav class="config-tools" aria-label="Stremio configuration tools">
+  <div class="config-tools__intro">
+    <span class="config-tools__eyebrow">STREMIO SETUP TOOLS</span>
+    <h2>Share or import your Stremio setup</h2>
+    <p>Move your addon list between accounts. Private keys and custom settings stay out of shared links.</p>
+  </div>
+  <div class="config-tools__actions">
+    <a class="config-tools__action config-tools__action--primary" href="/blog/config/share">
+      <span class="config-tools__action-icon" aria-hidden="true">↗</span>
+      <span class="config-tools__action-copy"><strong>Share a setup</strong><small>Create a link or safe JSON file for your addons.</small></span>
+      <span class="config-tools__action-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="config-tools__action" href="/blog/config/import">
+      <span class="config-tools__action-icon" aria-hidden="true">↓</span>
+      <span class="config-tools__action-copy"><strong>Import a setup</strong><small>Preview a shared list, then add it to Stremio.</small></span>
+      <span class="config-tools__action-arrow" aria-hidden="true">→</span>
+    </a>
+  </div>
+</nav>
+
+<style>
+  .config-tools {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    margin: 0 0 2rem;
+    padding: clamp(1.1rem, 3vw, 1.7rem);
+    border: 1px solid #e1d9f2;
+    border-radius: 16px;
+    background: linear-gradient(125deg, #f8f5ff, #fff 72%);
+    box-shadow: 0 8px 28px rgba(73, 50, 125, .07);
+  }
+  .config-tools__intro { max-width: 680px; }
+  .config-tools__eyebrow { color: #704bd1; font-size: .72rem; font-weight: 750; letter-spacing: .12em; }
+  .config-tools__intro h2 { margin: .3rem 0 .2rem; color: var(--text-color); font-size: clamp(1.25rem, 3vw, 1.6rem); line-height: 1.3; letter-spacing: -.02em; }
+  .config-tools__intro p { margin: 0; color: var(--text-muted); font-size: .9rem; line-height: 1.55; }
+  .config-tools__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .config-tools__action {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 18px;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+    padding: .85rem .9rem;
+    border: 1px solid #e5def2;
+    border-radius: 11px;
+    background: rgba(255,255,255,.92);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .config-tools__action:hover { border-color: #c8b8ec; box-shadow: 0 5px 16px rgba(73, 50, 125, .08); transform: translateY(-1px); text-decoration: none; }
+  .config-tools__action:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
+  .config-tools__action--primary { border-color: #d7c9f3; background: #fff; }
+  .config-tools__action-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 10px; background: #f0eaff; color: #6844cc; font-size: 1.1rem; font-weight: 750; }
+  .config-tools__action-copy { display: grid; min-width: 0; gap: .12rem; }
+  .config-tools__action-copy strong { color: var(--text-color); font-size: .93rem; }
+  .config-tools__action-copy small { color: var(--text-muted); font-size: .78rem; line-height: 1.4; }
+  .config-tools__action-arrow { color: #7657cf; font-size: 1rem; }
+  @media (max-width: 620px) {
+    .config-tools__actions { grid-template-columns: 1fr; }
+    .config-tools__action { padding: .75rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .config-tools__action { transition: none; } }
+</style>

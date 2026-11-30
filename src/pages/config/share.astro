@@ -1,0 +1,259 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Share a Stremio Setup | Stremio Addon Manager" description="Choose Stremio addons and create a setup share link." privacyMode={true}>
+  <div class="config-page">
+    <nav class="config-page-links" aria-label="Setup tools"><a class="config-back" href="/blog/config">← Setup tools</a><a class="config-share-link" href="/blog/config/import">Have a setup link? Import it →</a></nav>
+    <header class="config-header"><span class="config-kicker">SHARE SETUP</span><h1>Create a share link</h1><p>Choose any supported addons from Stremio or a JSON backup. Recipients can add their own setup details or skip individual addons.</p></header>
+
+    <section class="config-card" aria-labelledby="connect-title">
+      <div class="config-card__heading"><span class="config-step">1</span><div><h2 id="connect-title">Choose your addon list</h2><p>Connect with an auth key, or select a local backup file.</p></div></div>
+      <form id="account-form" class="config-form">
+        <label for="source-auth-key">Stremio auth key</label>
+        <div class="config-input-row"><input id="source-auth-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Stremio auth key" aria-describedby="auth-help" required /><button class="config-button config-button--primary" type="submit">Read my addons</button></div>
+        <p id="auth-help" class="config-help">Never enter your account password. The key goes directly to Stremio and is cleared from the field after use.</p>
+      </form>
+      <div class="config-divider"><span>or use a file</span></div>
+      <label class="config-file" for="source-file"><span class="config-file__icon" aria-hidden="true">＋</span><span><strong>Choose a JSON backup</strong><small>Processed in this tab only · up to 1 MB</small></span><input id="source-file" type="file" accept="application/json,.json" /></label>
+      <p id="source-status" class="config-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="review-card" class="config-card" hidden aria-labelledby="review-title">
+      <div class="config-card__heading"><span class="config-step">2</span><div><h2 id="review-title">Review shareable addons</h2><p id="review-summary"></p></div></div>
+      <ul id="safe-list" class="config-addon-list"></ul>
+      <details id="excluded-details" class="config-excluded" hidden><summary id="excluded-summary">Some entries could not be read</summary><ul id="excluded-list"></ul><p>Entries without a readable addon manifest cannot be included.</p></details>
+      <label id="include-settings-option" class="config-confirm"><input id="include-personal-settings" type="checkbox" /> Include selected addons' original configured installation URLs. They may contain API keys and will be visible to anyone who gets the link.</label>
+      <p id="share-option-help" class="config-help">Every selected addon is included either way. Leave this unchecked to let recipients enter their own setup URL or skip an addon that needs personal configuration.</p>
+      <button id="create-share" class="config-button config-button--primary" type="button">Create share link</button>
+    </section>
+
+    <section id="share-card" class="config-card config-result" hidden aria-labelledby="share-title">
+      <div class="config-card__heading"><span class="config-step config-step--done">✓</span><div><h2 id="share-title">Your share link is ready</h2><p id="share-summary">Review the selected addons before sharing this link.</p></div></div>
+      <label for="share-url">Share link</label><div class="config-input-row config-input-row--result"><input id="share-url" type="text" readonly /><button id="copy-share" class="config-button config-button--primary" type="button">Copy link</button></div>
+      <div class="config-result__actions"><button id="download-share" class="config-button config-button--secondary" type="button">Download setup JSON</button><a href="/blog/config/import">Open import page →</a></div>
+      <p id="share-status" class="config-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <aside class="config-safety"><strong>Choose what to share</strong><span>Select the addons to include, then decide whether to attach their original configured URLs. Anyone with the link can read included URLs, including any API keys in them. Without those URLs, recipients can configure or skip each addon themselves.</span></aside>
+  </div>
+</Layout>
+
+<script>
+  import { addonDisplayName, addonShareIdentity, createSharePayload, encodeShare, fetchAddonCollection, parseAddonFile, prepareAddonList } from '../../lib/stremio-config.js';
+
+  const accountForm = document.querySelector<HTMLFormElement>('#account-form');
+  const authInput = document.querySelector<HTMLInputElement>('#source-auth-key');
+  const fileInput = document.querySelector<HTMLInputElement>('#source-file');
+  const sourceStatus = document.querySelector<HTMLElement>('#source-status');
+  const reviewCard = document.querySelector<HTMLElement>('#review-card');
+  const reviewSummary = document.querySelector<HTMLElement>('#review-summary');
+  const safeList = document.querySelector<HTMLUListElement>('#safe-list');
+  const excludedDetails = document.querySelector<HTMLDetailsElement>('#excluded-details');
+  const excludedSummary = document.querySelector<HTMLElement>('#excluded-summary');
+  const excludedList = document.querySelector<HTMLUListElement>('#excluded-list');
+  const createShareButton = document.querySelector<HTMLButtonElement>('#create-share');
+  const shareCard = document.querySelector<HTMLElement>('#share-card');
+  const shareUrl = document.querySelector<HTMLInputElement>('#share-url');
+  const includePersonalSettings = document.querySelector<HTMLInputElement>('#include-personal-settings');
+  const shareSummary = document.querySelector<HTMLElement>('#share-summary');
+  const shareStatus = document.querySelector<HTMLElement>('#share-status');
+  let prepared = { included: [], excluded: [] };
+
+  function setStatus(element: HTMLElement | null, message: string, isError = false) {
+    if (!element) return;
+    element.textContent = message;
+    element.classList.toggle('is-error', isError);
+  }
+
+  function renderReview(result: ReturnType<typeof prepareAddonList>) {
+    prepared = result;
+    if (!reviewCard || !reviewSummary || !safeList || !excludedDetails || !excludedSummary || !excludedList || !createShareButton) return;
+    safeList.replaceChildren();
+    excludedList.replaceChildren();
+    for (const addon of result.included) {
+      const item = document.createElement('li');
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = true;
+      checkbox.dataset.transportUrl = addonShareIdentity(addon);
+      const name = document.createElement('span');
+      name.textContent = addonDisplayName(addon);
+      const identity = document.createElement('small');
+      identity.textContent = addon.configurationRequired ? 'Included · recipient setup needed' : addon.manifest.id;
+      label.append(checkbox, name, identity);
+      item.append(label);
+      safeList.append(item);
+    }
+    for (const addon of result.excluded) {
+      const item = document.createElement('li');
+      item.textContent = addon.name + ' — ' + addon.reason;
+      excludedList.append(item);
+    }
+    reviewSummary.textContent = result.included.length + ' included · ' + result.included.filter(addon => addon.configurationRequired).length + ' need recipient setup · ' + result.excluded.length + ' unsupported';
+    excludedDetails.hidden = result.excluded.length === 0;
+    excludedSummary.textContent = result.excluded.length + ' unsupported addon(s) omitted';
+    if (includePersonalSettings) includePersonalSettings.checked = false;
+    createShareButton.disabled = result.included.length === 0;
+    reviewCard.hidden = false;
+    shareCard!.hidden = true;
+  }
+
+  function invalidateShareLink() {
+    if (shareCard) shareCard.hidden = true;
+    if (shareUrl) shareUrl.value = '';
+  }
+
+  safeList?.addEventListener('change', invalidateShareLink);
+  includePersonalSettings?.addEventListener('change', invalidateShareLink);
+
+  accountForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const authKey = authInput?.value.trim() || '';
+    if (authInput) authInput.value = '';
+    if (!authKey) return;
+    setStatus(sourceStatus, 'Reading your addon list from Stremio…');
+    const submit = accountForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      const result = prepareAddonList(await fetchAddonCollection(authKey));
+      renderReview(result);
+      setStatus(sourceStatus, 'Addon list loaded. Select what you want to share.');
+      reviewCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      setStatus(sourceStatus, error instanceof Error ? error.message : 'Could not read the addon list.', true);
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  });
+
+  fileInput?.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    setStatus(sourceStatus, 'Reading the selected file locally…');
+    try {
+      const result = parseAddonFile(await file.text());
+      renderReview(result);
+      setStatus(sourceStatus, 'Backup loaded. Choose which addons and setup details to share.');
+      reviewCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      setStatus(sourceStatus, error instanceof Error ? error.message : 'Could not read this file.', true);
+    } finally {
+      fileInput.value = '';
+    }
+  });
+
+  createShareButton?.addEventListener('click', () => {
+    const selected = [...(safeList?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') || [])]
+      .filter(checkbox => checkbox.checked)
+      .map(checkbox => prepared.included.find(addon => addonShareIdentity(addon) === checkbox.dataset.transportUrl))
+      .filter((addon): addon is NonNullable<typeof addon> => Boolean(addon));
+    try {
+      const includesPersonalSettings = Boolean(includePersonalSettings?.checked);
+      const code = encodeShare(selected, { includePersonalSettings: includesPersonalSettings });
+      const url = new URL('/blog/config/import', window.location.origin);
+      url.hash = code;
+      if (shareUrl) shareUrl.value = url.toString();
+      shareCard!.hidden = false;
+      if (shareSummary) shareSummary.textContent = includesPersonalSettings
+        ? 'Original configured URLs were included where available. Anyone with this link may be able to see API keys in those URLs.'
+        : 'Selected addons are included without private setup URLs. Recipients can configure or skip entries that need personal setup.';
+      setStatus(shareStatus, selected.length + ' addon(s) included. Anyone with the link can view the shared list.');
+      shareCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      setStatus(shareStatus, error instanceof Error ? error.message : 'Could not create the share link.', true);
+      shareCard!.hidden = false;
+    }
+  });
+
+  document.querySelector<HTMLButtonElement>('#copy-share')?.addEventListener('click', async event => {
+    const button = event.currentTarget as HTMLButtonElement;
+    try {
+      await navigator.clipboard.writeText(shareUrl?.value || '');
+      button.textContent = 'Copied';
+      setStatus(shareStatus, 'Link copied. Share it only with people you trust.');
+      window.setTimeout(() => { button.textContent = 'Copy link'; }, 1800);
+    } catch {
+      shareUrl?.select();
+      setStatus(shareStatus, 'Select and copy the link above.');
+    }
+  });
+
+  document.querySelector<HTMLButtonElement>('#download-share')?.addEventListener('click', () => {
+    try {
+      const selected = prepared.included.filter(addon =>
+        [...(safeList?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') || [])]
+          .some(checkbox => checkbox.checked && checkbox.dataset.transportUrl === addonShareIdentity(addon))
+      );
+      const payload = JSON.stringify(createSharePayload(selected, { includePersonalSettings: Boolean(includePersonalSettings?.checked) }), null, 2);
+      const link = document.createElement('a');
+      const downloadUrl = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+      link.href = downloadUrl;
+      link.download = 'stremio-addon-setup.json';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    } catch (error) {
+      setStatus(shareStatus, error instanceof Error ? error.message : 'Could not download the JSON file.', true);
+    }
+  });
+</script>
+
+<style>
+  .config-page { width: min(760px, calc(100% - 2rem)); margin: 0 auto; padding: 1.5rem 0 4rem; }
+  .config-page-links { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; }
+  .config-share-link { color: #6542cc; font-size: .88rem; font-weight: 650; }
+  .config-back { color: var(--text-muted); font-size: .9rem; }
+  .config-header { padding: 1.6rem 0 1.25rem; }
+  .config-kicker { color: #7050ce; font-size: .76rem; font-weight: 750; letter-spacing: .13em; }
+  .config-header h1 { margin: .4rem 0 .5rem; color: var(--text-color); font-size: clamp(2rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -.035em; }
+  .config-header p { max-width: 620px; margin: 0; color: var(--text-muted); }
+  .config-card { margin: 0 0 1rem; padding: 1.25rem; border: 1px solid var(--border-color); border-radius: 14px; background: #fff; box-shadow: 0 6px 24px #32204d08; }
+  .config-card__heading { display: flex; align-items: flex-start; gap: .8rem; margin-bottom: 1.1rem; }
+  .config-step { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; border-radius: 10px; background: #f0ebff; color: #6848cb; font-size: .83rem; font-weight: 750; }
+  .config-step--done { background: #e5f5eb; color: #287747; }
+  .config-card__heading h2 { margin: 0; color: var(--text-color); font-size: 1.08rem; }
+  .config-card__heading p { margin: .12rem 0 0; color: var(--text-muted); font-size: .88rem; }
+  .config-form label,.config-result > label { display: block; margin: 0 0 .4rem; color: var(--text-color); font-size: .88rem; font-weight: 650; }
+  .config-input-row { display: flex; gap: .6rem; }
+  .config-input-row input { flex: 1; min-width: 0; height: 46px; padding: 0 .8rem; border: 1px solid #dcd8e8; border-radius: 9px; background: #fff; color: var(--text-color); font: inherit; font-size: .92rem; }
+  .config-input-row input:focus-visible,.config-file:focus-within { outline: 2px solid var(--primary-color); outline-offset: 2px; border-color: var(--primary-color); }
+  .config-help { margin: .45rem 0 0; color: var(--text-muted); font-size: .79rem; }
+  .config-button { min-height: 44px; padding: .65rem .9rem; border: 1px solid transparent; border-radius: 9px; font: inherit; font-size: .88rem; font-weight: 650; cursor: pointer; }
+  .config-button:disabled { opacity: .5; cursor: not-allowed; }
+  .config-button--primary { background: #6d50d2; color: #fff; }
+  .config-button--primary:hover:not(:disabled) { background: #593dbb; }
+  .config-button--secondary { border-color: #dcd6ea; background: #fff; color: #4e4563; }
+  .config-button--secondary:hover { background: #f7f5fb; }
+  .config-divider { display: flex; align-items: center; gap: .7rem; margin: 1rem 0; color: #777183; font-size: .78rem; }
+  .config-divider::before,.config-divider::after { height: 1px; flex: 1; background: #ece9f1; content: ''; }
+  .config-file { display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px dashed #d9d2e7; border-radius: 10px; cursor: pointer; }
+  .config-file:hover { background: #faf9fd; }
+  .config-file__icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 9px; background: #f0ebff; color: #6545c7; font-size: 1.3rem; }
+  .config-file span:nth-child(2) { display: grid; }
+  .config-file strong { color: var(--text-color); font-size: .88rem; }
+  .config-file small { color: var(--text-muted); font-size: .76rem; }
+  .config-file input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .config-status { min-height: 1.35rem; margin: .6rem 0 0; color: #366b4a; font-size: .84rem; }
+  .config-status.is-error { color: #b42318; }
+  .config-addon-list,.config-excluded ul { display: grid; gap: .35rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+  .config-addon-list li label { display: grid; grid-template-columns: 20px minmax(0,1fr) auto; align-items: center; gap: .6rem; padding: .65rem .55rem; border-bottom: 1px solid #f0eef4; cursor: pointer; }
+  .config-addon-list li:last-child label { border-bottom: 0; }
+  .config-addon-list li label span { overflow: hidden; color: var(--text-color); font-size: .9rem; text-overflow: ellipsis; white-space: nowrap; }
+  .config-addon-list li label small { color: #827b8d; font-size: .72rem; }
+  .config-addon-list input { width: 17px; height: 17px; accent-color: #6d50d2; }
+  .config-confirm { display: flex; align-items: flex-start; gap: .55rem; margin: 0 0 .45rem; color: #4f485c; font-size: .83rem; line-height: 1.5; }
+  .config-confirm input { flex: 0 0 auto; margin-top: .2rem; accent-color: #6d50d2; }
+  .config-excluded { margin: .2rem 0 1rem; padding: .8rem; border: 1px solid #f1dfbc; border-radius: 9px; background: #fffaf0; color: #685637; font-size: .82rem; }
+  .config-excluded summary { color: #654d25; font-weight: 650; cursor: pointer; }
+  .config-excluded ul { gap: .15rem; margin: .5rem 0; padding-left: 1rem; list-style: disc; }
+  .config-excluded p { margin: .5rem 0 0; line-height: 1.55; }
+  .config-result { border-color: #dceee4; }
+  .config-result__actions { display: flex; align-items: center; gap: 1rem; margin-top: .65rem; }
+  .config-result__actions a { font-size: .87rem; font-weight: 600; }
+  .config-safety { display: grid; gap: .2rem; margin-top: 1rem; padding: .85rem 1rem; border-radius: 10px; background: #f6f5f9; color: #625b6e; font-size: .8rem; line-height: 1.55; }
+  .config-safety strong { color: #3e3749; }
+  .config-safety code { font-size: .78rem; }
+  [hidden] { display: none !important; }
+  @media (max-width: 600px) { .config-page { padding-top: .8rem; } .config-card { padding: 1rem; } .config-input-row { flex-direction: column; } .config-input-row .config-button { width: 100%; } .config-addon-list li label { grid-template-columns: 20px minmax(0,1fr); } .config-addon-list li label small { grid-column: 2; } }
+</style>
