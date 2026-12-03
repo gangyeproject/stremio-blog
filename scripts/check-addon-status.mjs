@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isPublicAddress, parseManifestUrl } from '../api/addon-status.js';
+import handler, { isPublicAddress, parseManifestUrl, isValidSlug, inspectAddon } from '../api/addon-status.js';
 
 for (const url of [
   'https://addon.example.com/manifest.json',
@@ -20,4 +20,39 @@ for (const address of ['127.0.0.1', '10.0.0.1', '192.168.1.2', '169.254.1.1', ':
   assert.equal(isPublicAddress(address), false, `${address} must be blocked`);
 }
 
-console.log('Addon status endpoint URL and SSRF checks passed.');
+for (const slug of ['cinema-sample', 'ororo.tv', 'mot9-xtream.iptv.addon.for.stremio']) assert.ok(isValidSlug(slug));
+for (const slug of ['', '../secret', 'https://example.com', ['addon'], 'a?x=1']) assert.equal(isValidSlug(slug), false);
+
+const manifestUrl = 'https://addon.example.com/manifest.json';
+const validManifest = JSON.stringify({ id: 'test.addon', name: 'Test addon', version: '1.0.0' });
+for (const [result, expected] of [
+  [{ status: 200, body: validManifest }, 'active'],
+  [{ status: 404 }, 'inactive'],
+  [{ status: 410 }, 'inactive'],
+  [{ status: 503 }, 'unknown'],
+  [{ status: 403 }, 'unknown'],
+  [{ status: 200, body: '<html>Not an addon</html>' }, 'invalid'],
+  [{ status: 200, body: '{}' }, 'invalid'],
+]) assert.equal((await inspectAddon(manifestUrl, async () => result)).status, expected);
+
+let redirectCalls = 0;
+assert.equal((await inspectAddon(manifestUrl, async () => {
+  redirectCalls++;
+  return { status: 302, location: manifestUrl };
+})).status, 'unknown');
+assert.equal(redirectCalls, 4, 'redirects must be bounded');
+assert.equal((await inspectAddon(manifestUrl, async () => ({ status: 302, location: 'https://127.0.0.1/manifest.json' }))).status, 'invalid');
+await assert.rejects(inspectAddon(manifestUrl, async () => { throw new Error('timeout'); }));
+
+const originalFetch = globalThis.fetch;
+try {
+  globalThis.fetch = async () => { throw new Error('timeout'); };
+  const response = { setHeader() {}, status(code) { this.code = code; return this; }, json(value) { this.body = value; } };
+  await handler({ method: 'GET', query: { slug: 'ororo.tv' } }, response);
+  assert.equal(response.code, 200);
+  assert.equal(response.body.status, 'unknown', 'network errors must not claim the addon is inactive');
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
+console.log('Addon status URL, SSRF, availability, redirect and failure checks passed.');

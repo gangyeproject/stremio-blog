@@ -6,6 +6,21 @@ import net from 'node:net';
 const MAX_BYTES = 128 * 1024;
 const TIMEOUT_MS = 7000;
 const MAX_REDIRECTS = 3;
+const CHECK_TIMEOUT_MS = 14000;
+
+export function isValidSlug(value) {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,199}$/i.test(value);
+}
+
+function withinDeadline(promise, deadline) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('timeout')), Math.max(1, deadline - Date.now()));
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
 
 export function isPublicAddress(address) {
   const normalized = address.toLowerCase().replace(/^::ffff:/, '');
@@ -32,14 +47,15 @@ export function parseManifestUrl(value) {
   return url;
 }
 
-async function fetchPublic(url) {
-  const addresses = await dns.lookup(url.hostname, { all: true, verbatim: true });
+async function fetchPublic(url, deadline) {
+  const addresses = await withinDeadline(dns.lookup(url.hostname, { all: true, verbatim: true }), deadline);
   if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) {
     throw new Error('unavailable');
   }
   const address = addresses[0].address;
   const client = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => request.destroy(new Error('timeout')), Math.max(1, deadline - Date.now()));
     const request = client.request({
       protocol: url.protocol,
       hostname: address,
@@ -64,18 +80,21 @@ async function fetchPublic(url) {
         else chunks.push(chunk);
       });
       response.on('end', () => resolve({ status: response.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
+      response.on('error', reject);
     });
+    request.on('close', () => clearTimeout(timer));
     request.on('timeout', () => request.destroy(new Error('timeout')));
     request.on('error', reject);
     request.end();
   });
 }
 
-async function inspectAddon(value) {
+export async function inspectAddon(value, fetcher = fetchPublic) {
+  const deadline = Date.now() + CHECK_TIMEOUT_MS;
   let url = parseManifestUrl(value);
   if (!url) return { status: 'invalid', message: 'The saved manifest address is invalid.' };
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
-    const result = await fetchPublic(url);
+    const result = await withinDeadline(fetcher(url, deadline), deadline);
     if ([301, 302, 303, 307, 308].includes(result.status)) {
       if (!result.location || redirects === MAX_REDIRECTS) break;
       url = parseManifestUrl(new URL(result.location, url).href);
@@ -103,7 +122,7 @@ export default async function handler(request, response) {
     return response.status(405).json({ status: 'unknown', message: 'Use GET to check an addon.' });
   }
   const slug = request.query?.slug;
-  if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9-]{0,199}$/.test(slug)) {
+  if (!isValidSlug(slug)) {
     return response.status(400).json({ status: 'unknown', message: 'A listed addon is required.' });
   }
   try {

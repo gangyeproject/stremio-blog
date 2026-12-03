@@ -28,4 +28,8 @@ const similar = getSimilarAddons(addon, [
   { sulg: 'cafe-stream', title: 'Same addon', types: ['movie'] },
 ]);
 assert.deepEqual(similar.map(item => item.sulg), ['other-movie']);
+assert.deepEqual(getSimilarAddons({ ...addon, language: 'French' }, [
+  { sulg: 'same-language-series', types: ['series'], language: 'French' },
+  { sulg: 'french-movie', types: ['movies'], language: 'French' },
+]).map(item => item.sulg), ['french-movie']);
 console.log('Addon search and category checks passed.');

@@ -58,7 +58,7 @@ export function getSimilarAddons(addon, addons, limit = 3) {
       const shared = getAddonCategories(candidate).filter(category => categories.has(category));
       const sameLanguage = typeof addon.language === 'string' && addon.language &&
         typeof candidate.language === 'string' && candidate.language.toLowerCase() === addon.language.toLowerCase();
-      return { candidate, score: shared.length * 2 + (sameLanguage ? 1 : 0) };
+      return { candidate, score: shared.length ? shared.length * 2 + (sameLanguage ? 1 : 0) : 0 };
     })
     .filter(item => item.score > 0)
     .sort((a, b) => b.score - a.score || String(b.candidate.publishedAt || '').localeCompare(String(a.candidate.publishedAt || '')))
