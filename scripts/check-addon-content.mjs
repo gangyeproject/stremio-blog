@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getAddonIcon, getAddonInitials, isManifestUrl, prepareAddonContent, renderAddonContent } from '../src/lib/addon-content.js';
+import { getAddonIcon, getAddonInitials, getAddonAuthorLinks, isManifestUrl, prepareAddonContent, renderAddonContent } from '../src/lib/addon-content.js';
 
 const image = 'https://cdn.example.com/addon.png';
 const content = `Short introduction.\n\n## Features\n\n- **Schedules:** Retro television.\n- **Lists:** Daily picks.\n\n![Addon logo](${image})\n\n[Source listing](https://source.example.com/addon)`;
@@ -13,6 +13,9 @@ assert.equal(getAddonInitials({ sulg: 'community-sample-0123456789ab', title: 'S
 assert.equal(getAddonInitials({ sulg: 'community-addon-0123456789ab', title: '电影' }), '电');
 const prepared = prepareAddonContent(content, image);
 assert.doesNotMatch(prepared, /Source listing|addon\.png/);
+assert.deepEqual(getAddonAuthorLinks({ content: '[Official YouTube channel](https://youtube.com/@maker)\n\n[Source listing](https://stremio-addons.net/addons/test)\n\n[Provider](https://provider.example.com)' }), [
+  { label: 'Official YouTube channel', href: 'https://youtube.com/@maker' },
+]);
 assert.match(prepared, /## Features/);
 const rendered = renderAddonContent(prepared);
 assert.match(rendered, /<h2>Features<\/h2>/);

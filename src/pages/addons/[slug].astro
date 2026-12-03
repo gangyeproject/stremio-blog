@@ -3,7 +3,8 @@ import Layout from '../../layouts/Layout.astro';
 import AdSlot from '../../components/AdSlot.astro';
 import { getAdContentParts } from '../../lib/addon-ad.js';
 import { getAddons, formatDate } from '../../lib/strapi.js';
-import { getAddonIcon, getAddonInitials, isManifestUrl, prepareAddonContent, renderAddonContent } from '../../lib/addon-content.js';
+import { getAddonIcon, getAddonInitials, getAddonAuthorLinks, isManifestUrl, prepareAddonContent, renderAddonContent } from '../../lib/addon-content.js';
+import { getSimilarAddons } from '../../lib/addon-filters.js';
 
 export async function getStaticPaths() {
   const addons = await getAddons();
@@ -11,7 +12,7 @@ export async function getStaticPaths() {
     params: { slug: addon.sulg },
     props: {
       addon,
-      relatedAddons: addons.filter(related => related.sulg !== addon.sulg).slice(0, 3),
+      relatedAddons: getSimilarAddons(addon, addons),
     },
   }));
 }
@@ -25,6 +26,7 @@ if (!addon) {
 const coverUrl = getAddonIcon(addon);
 const contentParts = getAdContentParts(prepareAddonContent(addon.content || '', coverUrl));
 const categories = Array.isArray(addon.types) ? addon.types.filter(type => typeof type === 'string').slice(0, 6) : [];
+const authorLinks = getAddonAuthorLinks(addon);
 
 // Generate install URLs from manifestUrl
 const manifestUrl = isManifestUrl(addon.manifestUrl) ? addon.manifestUrl : null;
@@ -65,6 +67,10 @@ const webInstallUrl = manifestUrl ? `https://web.stremio.com/#/addons?addon=${en
       </div>
       <div class="addon-article__meta">
         <time datetime={addon.publishedAt}>{formatDate(addon.publishedAt)}</time>
+        {authorLinks.length > 0 && <div class="addon-author-links" aria-label="Developer links">
+          <span>Developer links:</span>
+          {authorLinks.map(link => <a href={link.href} target="_blank" rel="nofollow noopener noreferrer">{link.label}</a>)}
+        </div>}
       </div>
     </header>
 
@@ -89,6 +95,16 @@ const webInstallUrl = manifestUrl ? `https://web.stremio.com/#/addons?addon=${en
       </div>
     )}
 
+    {manifestUrl && <section class="addon-status" data-addon-slug={addon.sulg} aria-label="Addon availability">
+      <button class="addon-status__button" type="button">Check addon availability</button>
+      <p class="addon-status__message" role="status" aria-live="polite">Availability has not been checked yet.</p>
+      <div class="addon-status__alternatives" hidden>
+        <strong>This addon appears unavailable. You could try these similar addons:</strong>
+        {relatedAddons.length > 0 ? <ul>
+          {relatedAddons.map(related => <li><a href={`/blog/addons/${related.sulg}`}>{related.title}</a></li>)}
+        </ul> : <p>No close match is listed yet. Browse all <a href="/blog/addons">addons</a>.</p>}
+      </div>
+    </section>}
 
     <div class="addon-article__content" set:html={renderAddonContent(contentParts[0])} />
     <AdSlot adSlot="9291007289" format="auto" className="detail-ad" />
@@ -124,6 +140,35 @@ const webInstallUrl = manifestUrl ? `https://web.stremio.com/#/addons?addon=${en
   )}
 </Layout>
 
+<script>
+  const statusPanel = document.querySelector<HTMLElement>('.addon-status');
+  const checkButton = statusPanel?.querySelector<HTMLButtonElement>('.addon-status__button');
+  const statusMessage = statusPanel?.querySelector<HTMLElement>('.addon-status__message');
+  const alternatives = statusPanel?.querySelector<HTMLElement>('.addon-status__alternatives');
+
+  checkButton?.addEventListener('click', async () => {
+    if (!statusPanel || !statusMessage || !alternatives || !checkButton) return;
+    checkButton.disabled = true;
+    alternatives.hidden = true;
+    statusMessage.textContent = 'Checking the addon manifest…';
+    try {
+      const endpoint = `/blog/api/addon-status?slug=${encodeURIComponent(statusPanel.dataset.addonSlug || '')}`;
+      const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(40000) });
+      if (!response.ok) throw new Error('The status service is temporarily unavailable.');
+      const result = await response.json();
+      if (result.status === 'active') statusMessage.textContent = 'The addon manifest is responding. This does not guarantee every stream or feature is working.';
+      else if (result.status === 'inactive' || result.status === 'invalid') {
+        statusMessage.textContent = 'This addon appears unavailable or its manifest is no longer valid.';
+        alternatives.hidden = false;
+      } else statusMessage.textContent = result.message || 'Could not confirm availability. The host may be temporarily unreachable.';
+    } catch {
+      statusMessage.textContent = 'Could not confirm availability. Please try again later.';
+    } finally {
+      checkButton.disabled = false;
+    }
+  });
+</script>
+
 <style>
   .addon-article { max-width: 800px; margin: 0 auto; padding: 2rem 1rem; }
   .addon-article__back { display: inline-block; margin-bottom: 1.5rem; color: var(--primary-color); text-decoration: none; font-weight: 500; }
@@ -139,6 +184,14 @@ const webInstallUrl = manifestUrl ? `https://web.stremio.com/#/addons?addon=${en
   .addon-article__categories { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0; }
   .addon-article__categories li { padding: 0.2rem 0.6rem; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.8rem; color: var(--text-muted); }
   .addon-article__meta { color: var(--text-muted); font-size: 0.95rem; }
+  .addon-author-links { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: .65rem; font-size: .9rem; }
+  .addon-status { margin: 0 0 1.5rem; padding: 1rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-color); }
+  .addon-status__button { padding: .55rem .8rem; border: 1px solid var(--primary-color); border-radius: 7px; background: #fff; color: var(--primary-color); font: inherit; font-weight: 650; cursor: pointer; }
+  .addon-status__button:disabled { opacity: .65; cursor: wait; }
+  .addon-status__message { margin: .65rem 0 0; color: var(--text-muted); line-height: 1.5; }
+  .addon-status__alternatives { margin-top: .8rem; line-height: 1.6; }
+  .addon-status__alternatives ul { margin: .35rem 0 0; padding-left: 1.25rem; }
+  .addon-status__alternatives[hidden] { display: none; }
   .install-buttons { display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
   .install-btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; font-size: 1rem; text-decoration: none; transition: all 0.2s; }
   .install-btn:hover { text-decoration: none; transform: translateY(-2px); }

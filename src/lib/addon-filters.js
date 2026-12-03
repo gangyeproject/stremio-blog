@@ -49,6 +49,23 @@ export function getAddonSearchText(addon) {
   ].filter(value => typeof value === 'string').join(' '));
 }
 
+export function getSimilarAddons(addon, addons, limit = 3) {
+  const categories = new Set(getAddonCategories(addon).filter(category => category !== 'other'));
+  if (!categories.size) return [];
+  return addons
+    .filter(candidate => candidate?.sulg && candidate.sulg !== addon.sulg)
+    .map(candidate => {
+      const shared = getAddonCategories(candidate).filter(category => categories.has(category));
+      const sameLanguage = typeof addon.language === 'string' && addon.language &&
+        typeof candidate.language === 'string' && candidate.language.toLowerCase() === addon.language.toLowerCase();
+      return { candidate, score: shared.length * 2 + (sameLanguage ? 1 : 0) };
+    })
+    .filter(item => item.score > 0)
+    .sort((a, b) => b.score - a.score || String(b.candidate.publishedAt || '').localeCompare(String(a.candidate.publishedAt || '')))
+    .slice(0, limit)
+    .map(item => item.candidate);
+}
+
 export function matchesAddon(searchText, categories, query, category) {
   return (!category || categories.includes(category)) &&
     normalizeSearch(query).split(' ').filter(Boolean).every(term => searchText.includes(term));

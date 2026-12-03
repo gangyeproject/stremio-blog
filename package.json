@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/check-config-pages.mjs",
+    "build": "astro build && node scripts/check-config-pages.mjs && node scripts/check-addon-status.mjs",
     "preview": "astro preview",
     "test": "node --test",
     "astro": "astro"

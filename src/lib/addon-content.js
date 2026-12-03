@@ -45,6 +45,22 @@ export function getAddonInitials(addon) {
     .filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase();
 }
 
+export function getAddonAuthorLinks(addon) {
+  const links = [];
+  markdown.walkTokens(markdown.lexer(addon?.content || ''), token => {
+    if (token.type !== 'link' || !/^https:\/\//i.test(token.href || '') ||
+        /^(?:source|original source|listing|directory)$/i.test((token.text || '').trim())) return;
+    try {
+      const url = new URL(token.href);
+      if (url.hostname === 'stremio-addons.net' || url.hostname.endsWith('.stremio-addons.net') ||
+          /\/manifest\.json$/i.test(url.pathname)) return;
+      if (!/official|developer|author|channel|youtube|discord|github|telegram|website|homepage|twitch/i.test(token.text || '')) return;
+      links.push({ label: token.text.trim(), href: url.href });
+    } catch {}
+  });
+  return [...new Map(links.map(link => [link.href, link])).values()].slice(0, 5);
+}
+
 export function prepareAddonContent(content = '', iconUrl = null) {
   const tokens = markdown.lexer(content.replace(/\r\n?/g, '\n'));
   let output = content.replace(/\r\n?/g, '\n');

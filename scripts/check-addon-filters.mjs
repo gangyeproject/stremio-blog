@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getAddonCategories, getAddonSearchText, getCategoryOptions, matchesAddon, normalizeSearch } from '../src/lib/addon-filters.js';
+import { getAddonCategories, getAddonSearchText, getCategoryOptions, getSimilarAddons, matchesAddon, normalizeSearch } from '../src/lib/addon-filters.js';
 
 assert.deepEqual(getAddonCategories({ types: ['movie', 'movies', 'tv shows', 'series'] }), ['movies', 'series']);
 assert.deepEqual(getAddonCategories({ types: [' Movie,Series ', 'anime'] }), ['movies', 'series', 'anime']);
@@ -22,4 +22,10 @@ assert.ok(!matchesAddon(text, ['movies'], 'not-found', ''));
 assert.ok(!matchesAddon(text, ['movies'], '<script>', ''));
 assert.equal(normalizeSearch('字幕  插件'), '字幕 插件');
 assert.equal(normalizeSearch('ＦＩＬＭ'), 'film');
+const similar = getSimilarAddons(addon, [
+  { sulg: 'series', title: 'Series', types: ['series'] },
+  { sulg: 'other-movie', title: 'Other Movie', types: ['movie'] },
+  { sulg: 'cafe-stream', title: 'Same addon', types: ['movie'] },
+]);
+assert.deepEqual(similar.map(item => item.sulg), ['other-movie']);
 console.log('Addon search and category checks passed.');
