@@ -25,6 +25,11 @@ for (const slug of ['', '../secret', 'https://example.com', ['addon'], 'a?x=1'])
 
 const manifestUrl = 'https://addon.example.com/manifest.json';
 const validManifest = JSON.stringify({ id: 'test.addon', name: 'Test addon', version: '1.0.0' });
+const metadata = await inspectAddon(manifestUrl, async () => ({ status: 200, body: JSON.stringify({ id: 'test.addon', name: 'Test addon', version: '2', resources: ['catalog', { name: 'stream' }], languages: ['es'], behaviorHints: { configurationRequired: true } }) }));
+assert.deepEqual(metadata.metadata.resources, ['catalog', 'stream']);
+assert.deepEqual(metadata.metadata.languages, ['es']);
+assert.equal(metadata.metadata.configurationRequired, true);
+assert.deepEqual((await inspectAddon(manifestUrl, async () => ({ status: 200, body: validManifest }))).metadata.languages, []);
 for (const [result, expected] of [
   [{ status: 200, body: validManifest }, 'active'],
   [{ status: 404 }, 'inactive'],

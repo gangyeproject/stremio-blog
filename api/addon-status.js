@@ -109,7 +109,13 @@ export async function inspectAddon(value, fetcher = fetchPublic) {
         typeof manifest.name !== 'string' || !manifest.name.trim() || typeof manifest.version !== 'string') {
       return { status: 'invalid', message: 'The address no longer returns a valid addon manifest.' };
     }
-    return { status: 'active', message: 'The addon manifest is responding.' };
+    const strings = values => Array.isArray(values) ? [...new Set(values.filter(x => typeof x === 'string').map(x => x.slice(0, 60)))].slice(0, 12) : [];
+    return { status: 'active', message: 'The addon manifest is responding.', metadata: {
+      version: manifest.version.slice(0, 60),
+      resources: strings(Array.isArray(manifest.resources) ? manifest.resources.map(x => typeof x === 'string' ? x : x?.name) : []),
+      languages: strings(Array.isArray(manifest.languages) ? manifest.languages : manifest.language ? [manifest.language] : []),
+      configurationRequired: manifest.behaviorHints?.configurationRequired === true,
+    } };
   }
   return { status: 'unknown', message: 'The addon status could not be confirmed.' };
 }
@@ -135,8 +141,8 @@ export default async function handler(request, response) {
     if (!addon) return response.status(404).json({ status: 'unknown', message: 'This addon is not listed.' });
     const url = parseManifestUrl(String(addon.manifestUrl || '').replace(/^stremio:/, 'https:'));
     if (!url) return response.status(200).json({ status: 'unknown', message: 'No public manifest is available for this addon.' });
-    return response.status(200).json(await inspectAddon(url.href));
+    return response.status(200).json({ ...await inspectAddon(url.href), checkedAt: new Date().toISOString() });
   } catch {
-    return response.status(200).json({ status: 'unknown', message: 'The host did not respond in time. Try again later.' });
+    return response.status(200).json({ status: 'unknown', message: 'The host did not respond in time. Try again later.', checkedAt: new Date().toISOString() });
   }
 }

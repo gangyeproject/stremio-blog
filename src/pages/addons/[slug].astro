@@ -4,6 +4,7 @@ import AdSlot from '../../components/AdSlot.astro';
 import { getAdContentParts } from '../../lib/addon-ad.js';
 import { getAddons, formatDate } from '../../lib/strapi.js';
 import { getAddonIcon, getAddonInitials, getAddonAuthorLinks, isManifestUrl, prepareAddonContent, renderAddonContent } from '../../lib/addon-content.js';
+import { getReportUrl } from '../../lib/addon-trust.js';
 import { getSimilarAddons } from '../../lib/addon-filters.js';
 
 export async function getStaticPaths() {
@@ -95,9 +96,17 @@ const webInstallUrl = manifestUrl ? `https://web.stremio.com/#/addons?addon=${en
       </div>
     )}
 
-    {manifestUrl && <section class="addon-status" data-addon-slug={addon.sulg} aria-label="Addon availability">
-      <button class="addon-status__button" type="button">Check addon availability</button>
-      <p class="addon-status__message" role="status" aria-live="polite">Availability has not been checked yet.</p>
+    {manifestUrl && <section class="addon-status" data-addon-status data-addon-slug={addon.sulg} aria-label="Addon availability">
+      <button class="addon-status__button" data-check-addon type="button">Check addon availability</button>
+      <p class="addon-status__message" data-status-message role="status" aria-live="polite">Availability has not been checked yet.</p>
+      <p class="addon-status__message" data-checked-at>Last checked: Not yet</p>
+      <details class="addon-status__facts"><summary>Features & requirements</summary>
+        <p data-manifest-facts>Features, languages and account requirements have not been verified. Check the description and developer instructions.</p>
+        <p>Listing updated: {formatDate(addon.updatedAt || addon.publishedAt)}. This date describes the listing, not the developer’s latest release.</p>
+        <p>Maintainer: {authorLinks.length ? 'See developer links above.' : 'Not supplied.'}</p>
+        <a href={getReportUrl(addon)} target="_blank" rel="noopener noreferrer">Report an issue on GitHub</a>
+        <p>Reports are public. Never include private manifest URLs, passwords or AuthKeys.</p>
+      </details>
       <div class="addon-status__alternatives" hidden>
         <strong>This addon appears unavailable. You could try these similar addons:</strong>
         {relatedAddons.length > 0 ? <ul>
@@ -141,32 +150,7 @@ const webInstallUrl = manifestUrl ? `https://web.stremio.com/#/addons?addon=${en
 </Layout>
 
 <script>
-  const statusPanel = document.querySelector<HTMLElement>('.addon-status');
-  const checkButton = statusPanel?.querySelector<HTMLButtonElement>('.addon-status__button');
-  const statusMessage = statusPanel?.querySelector<HTMLElement>('.addon-status__message');
-  const alternatives = statusPanel?.querySelector<HTMLElement>('.addon-status__alternatives');
-
-  checkButton?.addEventListener('click', async () => {
-    if (!statusPanel || !statusMessage || !alternatives || !checkButton) return;
-    checkButton.disabled = true;
-    alternatives.hidden = true;
-    statusMessage.textContent = 'Checking the addon manifest…';
-    try {
-      const endpoint = `/blog/api/addon-status?slug=${encodeURIComponent(statusPanel.dataset.addonSlug || '')}`;
-      const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(40000) });
-      if (!response.ok) throw new Error('The status service is temporarily unavailable.');
-      const result = await response.json();
-      if (result.status === 'active') statusMessage.textContent = 'The addon manifest is responding. This does not guarantee every stream or feature is working.';
-      else if (result.status === 'inactive' || result.status === 'invalid') {
-        statusMessage.textContent = 'This addon appears unavailable or its manifest is no longer valid.';
-        alternatives.hidden = false;
-      } else statusMessage.textContent = result.message || 'Could not confirm availability. The host may be temporarily unreachable.';
-    } catch {
-      statusMessage.textContent = 'Could not confirm availability. Please try again later.';
-    } finally {
-      checkButton.disabled = false;
-    }
-  });
+  import '../../lib/addon-status-client';
 </script>
 
 <style>
@@ -185,6 +169,8 @@ const webInstallUrl = manifestUrl ? `https://web.stremio.com/#/addons?addon=${en
   .addon-article__categories li { padding: 0.2rem 0.6rem; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.8rem; color: var(--text-muted); }
   .addon-article__meta { color: var(--text-muted); font-size: 0.95rem; }
   .addon-author-links { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: .65rem; font-size: .9rem; }
+  .addon-status__facts { margin-top: .75rem; font-size: .9rem; line-height: 1.5; overflow-wrap: anywhere; }
+  .addon-status__facts summary { cursor: pointer; }
   .addon-status { margin: 0 0 1.5rem; padding: 1rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-color); }
   .addon-status__button { padding: .55rem .8rem; border: 1px solid var(--primary-color); border-radius: 7px; background: #fff; color: var(--primary-color); font: inherit; font-weight: 650; cursor: pointer; }
   .addon-status__button:disabled { opacity: .65; cursor: wait; }
