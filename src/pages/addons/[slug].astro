@@ -151,6 +151,11 @@ const webInstallUrl = manifestUrl ? `https://web.stremio.com/#/addons?addon=${en
 
 <script>
   import '../../lib/addon-status-client';
+
+  const directoryBackLink = document.querySelector<HTMLAnchorElement>('.addon-article__back');
+  if (directoryBackLink && window.location.search) {
+    directoryBackLink.href = `/blog/addons${window.location.search}`;
+  }
 </script>
 
 <style>

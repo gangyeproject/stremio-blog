@@ -18,9 +18,7 @@ const categories = getCategoryOptions(addons);
       <p>Find addons by purpose, review their requirements and check the public manifest before installing.</p>
     </div>
 
-    <ConfigTools />
-
-    <div class="addons-contribute"><span>Built something for Stremio?</span><a href="/blog/submit-addon">Submit an addon <span aria-hidden="true">↗</span></a></div>
+    <div class="addons-contribute"><a href="/blog/submit-addon">Submit an addon <span aria-hidden="true">↗</span></a></div>
     {addons.length > 0 && <form id="addon-filters" class="addon-filters" role="search" aria-label="Find addons" hidden>
       <fieldset class="addon-filters__panel">
         <legend class="addon-filters__legend">Find an addon</legend>
@@ -90,6 +88,7 @@ const categories = getCategoryOptions(addons);
           {index === 2 && addons.length >= 9 && <AdSlot adSlot="7278792318" format="fluid" layoutKey="-fb+5w+4e-db+86" className="listing-ad" />}
         </>))}
       </div>
+      <ConfigTools compact />
       {addons.length >= 18 && <AdSlot adSlot="3066421469" format="autorelaxed" className="listing-ad" />}
     </>)}
   </div>
@@ -118,12 +117,25 @@ const categories = getCategoryOptions(addons);
       resultCount!.textContent = `${visibleCount} of ${cards.length} addons`;
       noResults!.hidden = visibleCount !== 0;
       if (resetButton) resetButton.disabled = !search!.value && !category!.value;
+      const url = new URL(window.location.href);
+      if (search!.value.trim()) url.searchParams.set('q', search!.value.trim());
+      else url.searchParams.delete('q');
+      if (category!.value) url.searchParams.set('category', category!.value);
+      else url.searchParams.delete('category');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      cards.forEach(card => {
+        const link = card.querySelector<HTMLAnchorElement>('.addon-card__link');
+        if (link) link.href = `${link.pathname}${url.search}`;
+      });
       for (const advertisement of document.querySelectorAll<HTMLElement>('.addons-page .listing-ad')) {
         advertisement.hidden = Boolean(search!.value.trim() || category!.value);
       }
     }
 
     form.addEventListener('submit', event => event.preventDefault());
+    const params = new URLSearchParams(window.location.search);
+    search.value = params.get('q') || '';
+    category.value = params.get('category') || '';
     search.addEventListener('input', filterAddons);
     category.addEventListener('change', filterAddons);
     form.addEventListener('reset', () => {
@@ -134,6 +146,14 @@ const categories = getCategoryOptions(addons);
     });
     filterAddons();
     form.hidden = false;
+    const savedScroll = sessionStorage.getItem('addon-directory-scroll');
+    if (savedScroll) {
+      sessionStorage.removeItem('addon-directory-scroll');
+      requestAnimationFrame(() => window.scrollTo(0, Number(savedScroll)));
+    }
+    document.querySelectorAll<HTMLAnchorElement>('.addon-card__link').forEach(link => {
+      link.addEventListener('click', () => sessionStorage.setItem('addon-directory-scroll', String(window.scrollY)));
+    });
   }
 </script>
 
@@ -331,14 +351,14 @@ const categories = getCategoryOptions(addons);
   }
 
   .addons-page {
-    max-width: 1000px;
+    max-width: 1180px;
     margin: 0 auto;
     padding: 2rem 1rem;
   }
 
   .addons-header {
     text-align: center;
-    margin-bottom: 3rem;
+    margin-bottom: 1.5rem;
   }
 
   .addons-header h1 {
@@ -361,7 +381,7 @@ const categories = getCategoryOptions(addons);
   .addons-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 2rem;
+    gap: 1.25rem;
   }
 
   .addon-card {
@@ -369,7 +389,7 @@ const categories = getCategoryOptions(addons);
     border-radius: 12px;
     overflow: hidden;
     box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-    transition: transform 0.2s, box-shadow 0.2s;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
     text-decoration: none;
     color: inherit;
     border: 1px solid var(--border-color);
@@ -383,7 +403,7 @@ const categories = getCategoryOptions(addons);
 
   .addon-card__image {
     width: 100%;
-    height: 120px;
+    height: 76px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -395,7 +415,7 @@ const categories = getCategoryOptions(addons);
     width: auto;
     max-width: calc(100% - 32px);
     height: auto;
-    max-height: 88px;
+    max-height: 56px;
     object-fit: contain;
   }
 
@@ -411,11 +431,11 @@ const categories = getCategoryOptions(addons);
   }
 
   .addon-card__content {
-    padding: 1.25rem;
+    padding: 1rem 1.1rem;
   }
 
   .addon-card__content h2 {
-    font-size: 1.25rem;
+    font-size: 1.08rem;
     margin: 0 0 0.5rem 0;
     color: var(--text-color);
   }
@@ -441,7 +461,17 @@ const categories = getCategoryOptions(addons);
     }
 
     .addons-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
     }
+    .addons-contribute { justify-content: flex-end; margin-bottom: .75rem; }
+    .addon-card__link { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: start; gap: .2rem .75rem; }
+    .addon-card__image { width: 64px; height: 64px; margin: .75rem 0 0 .75rem; border-radius: 10px; }
+    .addon-card__image img { max-width: calc(100% - 10px); max-height: 50px; }
+    .addon-card__placeholder { font-size: 1.1rem; }
+    .addon-card__content { padding: .75rem .75rem .75rem 0; }
+    .addon-card__content h2 { font-size: .96rem; }
+    .addon-card__content p { margin-bottom: .5rem; font-size: .86rem; }
+    .addon-card__trust { grid-column: 1 / -1; padding: 0 .85rem .8rem; }
   }
+  @media (prefers-reduced-motion: reduce) { .addon-card { transition: none; } }
 </style>

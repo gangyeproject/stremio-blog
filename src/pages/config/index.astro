@@ -8,7 +8,7 @@ import Layout from '../../layouts/Layout.astro';
     <header class="setup-hero">
       <span class="setup-eyebrow">YOUR ADDON SETUP</span>
       <h1>Share a Stremio setup</h1>
-      <p>Move a curated addon list to another account. Private addon settings and API keys stay out of share links.</p>
+      <p>Move a curated addon list to another account. You choose whether original setup URLs are included; they may contain API keys.</p>
     </header>
 
     <div class="setup-actions">
@@ -27,10 +27,10 @@ import Layout from '../../layouts/Layout.astro';
     <section class="setup-privacy" aria-labelledby="setup-privacy-title">
       <span class="setup-privacy__icon" aria-hidden="true">✓</span>
       <div><h2 id="setup-privacy-title">Designed to keep account details private</h2>
-        <p>Your Stremio auth key is sent directly to Stremio and is not stored here. Custom addons remain in the shared list without their original configuration URLs. Recipients provide and validate their own installation URLs before importing.</p>
+      <p>Your Stremio auth key is sent directly to Stremio and is not stored here. Original custom addon URLs are left out unless the person sharing explicitly includes them; included URLs may contain API keys. Recipients can enter their own URL or skip an addon.</p>
       </div>
     </section>
-    <p class="setup-note">Addons that need a provider API key must be configured by each person with their own key after import. The tool never asks for your Stremio password.</p>
+    <p class="setup-note">Addons that need a provider API key can be configured by each person during import. The tool never asks for your Stremio password.</p>
   </div>
 </Layout>
 

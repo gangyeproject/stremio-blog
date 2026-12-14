@@ -16,6 +16,12 @@ export interface Props {
 const { title, description = "Troubleshooting, tips, and guides for Stremio addons.", image, article, adsEnabled = true, privacyMode = false } = Astro.props;
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 const isArticlePage = !!article;
+const currentPath = Astro.url.pathname;
+const navigationPath = currentPath.replace(/^\/blog(?=\/|$)/, '') || '/';
+const isAddonDirectory = navigationPath === '/addons' || navigationPath.startsWith('/addons/');
+const isSharePage = navigationPath === '/config/share';
+const isImportPage = navigationPath === '/config/import';
+const isBlogSection = navigationPath === '/' || (!navigationPath.startsWith('/addons') && !navigationPath.startsWith('/config') && navigationPath !== '/submit-addon');
 
 // JSON-LD for Blog
 const blogJsonLd = {
@@ -149,18 +155,18 @@ const breadcrumbJsonLd = {
       </a>
       <div class="navbar__links">
         <a href="https://stremioaddonmanager.org/" class="navbar__link">Home</a>
-        <a href="https://stremioaddonmanager.org/blog/addons" class="navbar__link">Stremio Addons</a>
-        <a href="https://stremioaddonmanager.org/blog/config/share" class="navbar__link">Share Setup</a>
-        <a href="https://stremioaddonmanager.org/blog/config/import" class="navbar__link">Import Setup</a>
-        <a href="https://stremioaddonmanager.org/blog" class="navbar__link navbar__link--active">Blog</a>
+        <a href="https://stremioaddonmanager.org/blog/addons" class:list={['navbar__link', { 'navbar__link--active': isAddonDirectory }]}>Stremio Addons</a>
+        <a href="https://stremioaddonmanager.org/blog/config/share" class:list={['navbar__link', { 'navbar__link--active': isSharePage }]}>Share Setup</a>
+        <a href="https://stremioaddonmanager.org/blog/config/import" class:list={['navbar__link', { 'navbar__link--active': isImportPage }]}>Import Setup</a>
+        <a href="https://stremioaddonmanager.org/blog" class:list={['navbar__link', { 'navbar__link--active': isBlogSection }]}>Blog</a>
       </div>
-      <button class="navbar__toggle" id="menuToggle" aria-label="Toggle menu">
+      <button class="navbar__toggle" id="menuToggle" aria-label="Toggle menu" aria-controls="mobileMenu" aria-expanded="false">
         <span></span>
         <span></span>
         <span></span>
       </button>
     </div>
-    <div class="navbar__mobile" id="mobileMenu">
+    <div class="navbar__mobile" id="mobileMenu" aria-label="Mobile navigation">
       <a href="https://stremioaddonmanager.org/">Home</a>
       <a href="https://stremioaddonmanager.org/blog/addons">Stremio Addons</a>
       <a href="https://stremioaddonmanager.org/blog/config/share">Share Setup</a>
@@ -169,7 +175,8 @@ const breadcrumbJsonLd = {
     </div>
   </nav>
 
-  <main>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <main id="main-content" tabindex="-1">
     <slot />
   </main>
 
@@ -178,8 +185,22 @@ const breadcrumbJsonLd = {
   </footer>
 
   <script>
-    document.getElementById('menuToggle')?.addEventListener('click', () => {
-      document.getElementById('mobileMenu')?.classList.toggle('open');
+    const menuToggle = document.getElementById('menuToggle');
+    const mobileMenu = document.getElementById('mobileMenu');
+    const closeMenu = () => {
+      mobileMenu?.classList.remove('open');
+      menuToggle?.setAttribute('aria-expanded', 'false');
+    };
+    menuToggle?.addEventListener('click', () => {
+      const open = mobileMenu?.classList.toggle('open') || false;
+      menuToggle.setAttribute('aria-expanded', String(open));
+    });
+    mobileMenu?.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && mobileMenu?.classList.contains('open')) {
+        closeMenu();
+        menuToggle?.focus();
+      }
     });
   </script>
 </body>
@@ -278,7 +299,7 @@ const breadcrumbJsonLd = {
     text-decoration: none;
     font-weight: 500;
     border-radius: 8px;
-    transition: all 0.2s;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   .navbar__link:hover {
@@ -322,6 +343,9 @@ const breadcrumbJsonLd = {
   .navbar__mobile.open {
     display: flex;
   }
+  .skip-link { position: fixed; top: 8px; left: 12px; z-index: 1001; padding: .6rem .9rem; transform: translateY(-150%); border-radius: 8px; background: var(--bg-color); color: var(--text-color); }
+  .skip-link:focus-visible { transform: translateY(0); }
+  .navbar__toggle:focus-visible, .navbar__mobile a:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
 
   .navbar__mobile a {
     padding: 12px 16px;

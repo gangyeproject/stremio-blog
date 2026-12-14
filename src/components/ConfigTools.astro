@@ -1,13 +1,18 @@
-<nav class="config-tools" aria-label="Stremio configuration tools">
+---
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props;
+---
+
+<nav class:list={['config-tools', { 'config-tools--compact': compact }]} aria-label="Stremio configuration tools">
   <div class="config-tools__intro">
     <span class="config-tools__eyebrow">STREMIO SETUP TOOLS</span>
     <h2>Share or import your Stremio setup</h2>
-    <p>Move your addon list between accounts. Private keys and custom settings stay out of shared links.</p>
+    <p>Move your addon list between accounts. Sharing original setup URLs is optional; included URLs may contain API keys.</p>
   </div>
   <div class="config-tools__actions">
     <a class="config-tools__action config-tools__action--primary" href="/blog/config/share">
       <span class="config-tools__action-icon" aria-hidden="true">↗</span>
-      <span class="config-tools__action-copy"><strong>Share a setup</strong><small>Create a link or safe JSON file for your addons.</small></span>
+      <span class="config-tools__action-copy"><strong>Share a setup</strong><small>Create a link or JSON file for your addons.</small></span>
       <span class="config-tools__action-arrow" aria-hidden="true">→</span>
     </a>
     <a class="config-tools__action" href="/blog/config/import">
@@ -57,9 +62,28 @@
   .config-tools__action-copy strong { color: var(--text-color); font-size: .93rem; }
   .config-tools__action-copy small { color: var(--text-muted); font-size: .78rem; line-height: 1.4; }
   .config-tools__action-arrow { color: #7657cf; font-size: 1rem; }
+  .config-tools--compact {
+    grid-template-columns: minmax(180px, .75fr) minmax(0, 1.5fr);
+    align-items: center;
+    gap: .8rem 1.25rem;
+    margin: 1.5rem 0 2rem;
+    padding: 1rem 1.25rem;
+    background: var(--bg-secondary);
+    box-shadow: none;
+  }
+  .config-tools--compact .config-tools__eyebrow { font-size: .65rem; }
+  .config-tools--compact .config-tools__intro h2 { font-size: 1rem; }
+  .config-tools--compact .config-tools__intro p { font-size: .8rem; }
+  .config-tools--compact .config-tools__actions { gap: .5rem; }
+  .config-tools--compact .config-tools__action { grid-template-columns: 32px minmax(0, 1fr) 14px; gap: .5rem; padding: .55rem .65rem; }
+  .config-tools--compact .config-tools__action-icon { width: 30px; height: 30px; }
+  .config-tools--compact .config-tools__action-copy strong { font-size: .84rem; }
+  .config-tools--compact .config-tools__action-copy small { font-size: .7rem; }
   @media (max-width: 620px) {
-    .config-tools__actions { grid-template-columns: 1fr; }
+    .config-tools__actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .config-tools__action { padding: .75rem; }
+    .config-tools--compact { grid-template-columns: 1fr; padding: .85rem; }
+    .config-tools--compact .config-tools__actions { grid-template-columns: 1fr; }
   }
   @media (prefers-reduced-motion: reduce) { .config-tools__action { transition: none; } }
 </style>
